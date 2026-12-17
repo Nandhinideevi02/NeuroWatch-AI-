@@ -1,0 +1,271 @@
+# =============================================================================
+# NeuroWatch AI — Master Configuration
+# =============================================================================
+# This is the SINGLE SOURCE OF TRUTH for all configurable pipeline settings.
+# Do not hard-code paths, thresholds, or model settings in Python modules —
+# read them from here via src/utils/config_loader.py.
+#
+# A copy of this file is also referenced from the project root (config.yaml)
+# for convenience; see the note at the top of that file.
+#
+# IMPORTANT (Stage 2 note): No DementiaNet-specific CSV column names appear
+# anywhere in this file. Column-name mapping is deliberately isolated to the
+# `dataset.column_mapping` block below, which is left EMPTY / null on purpose.
+# It will be filled in Stage 3 once the verified schema (including the
+# not-yet-inspected no-dementia/control tab) is confirmed. Until that block is
+# populated, src/data/dataset_loader.py MUST refuse to run rather than guess.
+# =============================================================================
+
+project:
+  name: "NeuroWatch AI"
+  version: "0.1.0-scaffold"
+  random_seed: 42
+  disclaimer: >
+    NeuroWatch AI is a research prototype for preliminary cognitive-decline
+    screening based on speech characteristics. It is not a medical diagnostic
+    system and should not replace evaluation by a qualified healthcare
+    professional.
+
+# -----------------------------------------------------------------------------
+# Paths — all relative to project root, resolved at runtime via path_utils.py.
+# Nothing here should ever be an absolute, user-specific path (e.g. C:\Users\...).
+# -----------------------------------------------------------------------------
+paths:
+  data_raw: "data/raw"
+  data_interim: "data/interim"
+  data_processed: "data/processed"
+  models_dir: "models"
+  outputs_figures: "outputs/figures"
+  outputs_metrics: "outputs/metrics"
+  outputs_reports: "outputs/reports"
+  outputs_metrics: "outputs/metrics"
+  outputs_reports: "outputs/reports"
+  logs_dir: "logs"
+
+# -----------------------------------------------------------------------------
+# Dataset configuration
+# -----------------------------------------------------------------------------
+# PENDING (Stage 3): dataset.column_mapping is intentionally left null.
+# It must be populated ONLY from the verified Google Sheet schema, including
+# the no-dementia/control tab, which has not yet been inspected. Do not
+# populate this block from assumption or from the ADReSS/DementiaBank
+# convention — DementiaNet's actual schema, once verified, is the only
+# acceptable source.
+# -----------------------------------------------------------------------------
+dataset:
+  name: "DementiaNet"
+  source_repo: "https://github.com/shreyasgite/dementianet"
+  license: "MIT (repository license; underlying scraped YouTube audio has its
+    own copyright — see docs/dataset.md for redistribution notes)"
+
+  # ---------------------------------------------------------------------
+  # DEMENTIA GROUP — fully verified as of Stage 3.
+  # Real metadata transcribed directly from the live Google Sheet's
+  # "dementia" tab into data/raw/dementia_metadata_verified.csv (84 rows).
+  # ---------------------------------------------------------------------
+  dementia_metadata_csv: "data/raw/dementia_metadata_verified.csv"
+
+  known_verified_columns_dementia_tab:
+    - "name"
+    - "dementia_type"
+    - "birth"
+    - "death"
+    - "first_symptoms"
+    - "urls_after_symptoms"
+    - "urls_5_years"
+    - "urls_5_10_years"
+    - "urls_10_15_years"
+    - "gender"
+    - "ethnicity"
+    - "datasplit"
+    - "unknown_1"
+    - "unknown_2"
+    - "unknown_3"
+
+  # Maps the CSV's URL-bearing columns to a canonical temporal_bucket label
+  # used in the unified manifest (Section: DATA MANIFEST).
+  temporal_bucket_columns:
+    urls_after_symptoms: "after_symptoms"
+    urls_5_years: "0_5_years_before"
+    urls_5_10_years: "5_10_years_before"
+    urls_10_15_years: "10_15_years_before"
+
+  # ---------------------------------------------------------------------
+  # CONTROL (no-dementia) GROUP — NOT verified as of Stage 3.
+  # Confirmed to exist: a Google Drive folder ("nodementia") containing
+  # per-person subfolders with actual WAV files (user-confirmed). NOT
+  # verified: the no-dementia Google Sheet tab's column schema (the tab
+  # exists — confirmed via the sheet's tab bar showing "dementia" /
+  # "no dementia" — but its content could not be rendered by automated
+  # fetch, which requires an authenticated/JS session for Google Sheets
+  # multi-tab content).
+  #
+  # Because of this, the control-group loader does NOT depend on the
+  # unverified sheet tab at all. It works directly from a local directory
+  # of per-person subfolders (which you populate by downloading/syncing
+  # the verified Drive folder yourself — Drive folder contents are not
+  # fetchable by this project's automated tools). Folder name -> person
+  # identity is used ONLY as a working assumption, explicitly flagged as
+  # unverified in every manifest row it produces (see
+  # `assumed_participant_id` column) — it is not silently treated as fact.
+  # ---------------------------------------------------------------------
+  control_audio_local_dir: "data/raw/control_audio"  # populate manually; see data/README.md
+  control_group_schema_verified: false
+  control_datasplit_available: false  # no verified per-person split for this group yet
+
+  # ---------------------------------------------------------------------
+  # REAL AUDIO INGESTION (Stage 4 -> 5 checkpoint, dataset_audit.py).
+  # The raw ~4.2GB audio itself NEVER enters this repository or its
+  # zip/git history. Only the three small artifacts produced by the
+  # standalone, read-only dataset_audit.py script (run locally by the
+  # user against their real dementiaNet/ folder) are ingested:
+  #   - dataset_manifest_raw.csv   (455 rows, one per real recording)
+  #   - dataset_audit_report.txt   (kept for provenance/reproducibility)
+  #   - dataset_audit_summary.json (kept for provenance/reproducibility)
+  # See src/data/manifest_reconciliation.py for how these are turned into
+  # the canonical manifest used by the rest of the pipeline.
+  # ---------------------------------------------------------------------
+  raw_audit_manifest_csv: "data/raw/dataset_manifest_raw.csv"
+  raw_audit_report_txt: "data/raw/dataset_audit_report.txt"
+  raw_audit_summary_json: "data/raw/dataset_audit_summary.json"
+  canonical_manifest_csv: "data/processed/canonical_manifest.csv"
+  reconciliation_report_json: "data/processed/reconciliation_report.json"
+  # Absolute local path to the actual audio files, on the machine where
+  # the audio lives (e.g. a Windows path such as
+  # "D:\\OneDrive\\Desktop\\dementiaNet"). Intentionally left null here -
+  # NEVER commit a real value, since it is machine-specific and this
+  # field exists only so relative_path values in the canonical manifest
+  # can be resolved back to real files on whatever machine actually runs
+  # audio-dependent stages (Stage 5 onward). Set it directly in a local,
+  # gitignored config override before running anything that opens audio.
+  # NOTE: no environment-variable override is implemented yet (nothing in
+  # the codebase currently reads a NEUROWATCH_RAW_AUDIO_ROOT variable) -
+  # if that convenience is wanted later, it needs to be added to
+  # src/utils/config_loader.py, not assumed to already exist.
+  raw_audio_root: null
+
+
+  # If a fresh, leakage-safe split is needed (e.g. because the control
+  # group has no verified provided split), this strategy is used, grouped
+  # by participant_group_key.
+  fresh_split_strategy: "group_shuffle"  # options: group_shuffle, stratified_group_kfold
+
+  # The sheet already assigns a person-level datasplit for the DEMENTIA
+  # group only. Honored as-is for that group; the control group currently
+  # always uses fresh_split_strategy since no verified split exists for it.
+  honor_provided_datasplit: true
+
+  # Grouping key for leakage-safe splitting. Verified: "name" (dementia
+  # group) / folder name (control group, unverified-as-ID) is the only
+  # available person-level identifier in each respective source.
+  participant_group_key: "name"
+
+  # ---------------------------------------------------------------------
+  # Label strategy — FINALIZED decision (documented in docs/dataset.md and
+  # docs/research_methodology.md): binary classification. All dementia
+  # subtypes (Alzheimer, Dementia, Lewy body, Parkinson, Primary
+  # progressive aphasia) collapse to the positive class. This discards
+  # subtype information; flagged as a limitation, not hidden.
+  # `original_condition` is preserved in the manifest for transparency but
+  # MUST NOT be used as a model input feature unless a separate,
+  # explicitly-designed experiment decides to do so.
+  # ---------------------------------------------------------------------
+  label_mapping:
+    positive_class_name: "dementia"
+    negative_class_name: "no_dementia"
+    positive_value: 1
+    negative_value: 0
+    exclude_original_condition_as_feature: true
+
+  # ---------------------------------------------------------------------
+  # EVALUATION PROTOCOL — Stage 3 audit decision (see
+  # src/data/splitting.py and docs/research_methodology.md §13 for full
+  # justification). The dementia group's provided `datasplit` is kept as
+  # descriptive provenance only; it does NOT define the train/valid/test
+  # partitions used for modeling, because no equivalent verified split
+  # exists for the control group and combining a real split for one class
+  # with an invented one for the other would not be scientifically
+  # defensible. The actual evaluation partitions are assigned via
+  # StratifiedGroupKFold, grouped by participant_id, stratified by label.
+  # ---------------------------------------------------------------------
+  evaluation_protocol: "stratified_group_kfold"  # see src/data/splitting.py
+
+# -----------------------------------------------------------------------------
+# Audio handling
+# -----------------------------------------------------------------------------
+audio:
+  target_sample_rate: 16000
+  mono: true
+  min_duration_seconds: 2.0
+  max_duration_seconds: 600.0
+  supported_formats: ["wav", "mp3", "m4a"]
+  normalize: true
+  clipping_threshold: 0.99
+
+# -----------------------------------------------------------------------------
+# Whisper (speech-to-text)
+# -----------------------------------------------------------------------------
+whisper:
+  model_size: "base"       # options: tiny, base, small — must run on CPU
+  device: "cpu"             # "cuda" only if explicitly available; never assumed
+  language: "en"
+  fp16: false                # fp16 requires GPU; keep false for CPU safety
+
+# -----------------------------------------------------------------------------
+# Linguistic features (spaCy)
+# -----------------------------------------------------------------------------
+linguistic:
+  spacy_model: "en_core_web_sm"   # install via: python -m spacy download en_core_web_sm
+
+# -----------------------------------------------------------------------------
+# Semantic features (Sentence Transformers)
+# -----------------------------------------------------------------------------
+semantic:
+  model_name: "all-MiniLM-L6-v2"   # lightweight, CPU-friendly, widely reproducible
+  pca_components: null              # set only after verifying embedding dimensionality
+                                      # is too large relative to sample size; must be
+                                      # fit train-fold-only (see docs/research_methodology.md)
+
+# -----------------------------------------------------------------------------
+# Temporal / pause-detection features
+# -----------------------------------------------------------------------------
+temporal:
+  silence_threshold_db: -40.0   # configurable; NOT a clinically established value
+  min_pause_duration_seconds: 0.3
+
+# -----------------------------------------------------------------------------
+# Modeling
+# -----------------------------------------------------------------------------
+modeling:
+  test_size: 0.2                # only used if honor_provided_datasplit is false
+  cv_folds: 5
+  xgboost:
+    n_estimators: 300
+    max_depth: 4
+    learning_rate: 0.05
+    random_state: 42
+  lightgbm:
+    n_estimators: 300
+    max_depth: -1
+    learning_rate: 0.05
+    random_state: 42
+  logistic_regression:
+    max_iter: 2000
+    C: 1.0
+    random_state: 42
+    class_weight: "balanced"   # dataset is imbalanced (131 dementia / 324 no-dementia recordings)
+
+# -----------------------------------------------------------------------------
+# Explainability
+# -----------------------------------------------------------------------------
+explainability:
+  shap_sample_size: null   # null = use full validation fold
+  top_k_features: 10
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+logging:
+  level: "INFO"
+  log_to_file: true
+  log_filename: "neurowatch.log"

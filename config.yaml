@@ -1,0 +1,9 @@
+# -----------------------------------------------------------------------------
+# NOTE: The canonical, fully-documented configuration file lives at
+# config/config.yaml. This root-level copy exists only for tools/scripts that
+# look for a config.yaml at the project root by convention (some IDEs, some
+# CLI defaults). src/utils/config_loader.py resolves config/config.yaml as the
+# default source of truth; do not maintain divergent settings between the two.
+# If you edit configuration, edit config/config.yaml. This file is not read
+# directly by any module — config_loader.py always resolves config/config.yaml.
+# -----------------------------------------------------------------------------

@@ -1,0 +1,17 @@
+{
+  "total_recordings": 455,
+  "total_unique_participants": 215,
+  "dementia_metadata_reconciliation": {
+    "matched_recordings": 131,
+    "unmatched_recordings": 0,
+    "unmatched_participants": []
+  },
+  "duplicate_recordings": {
+    "count": 0,
+    "sample_ids": []
+  },
+  "exclusions": {
+    "count": 0,
+    "reasons": []
+  }
+}
